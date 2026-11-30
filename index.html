@@ -1,0 +1,200 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galeri Kelas</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#0f172a;
+ color:white;
+ padding:25px
+}
+.container{max-width:1000px;margin:auto}
+.box{
+ background:#1e293b;
+ padding:22px;
+ border-radius:16px;
+ margin-bottom:20px
+}
+button{
+ background:#38bdf8;
+ border:0;
+ padding:12px 18px;
+ border-radius:10px;
+ cursor:pointer;
+ font-weight:bold
+}
+button:disabled{opacity:.5}
+input{padding:10px;max-width:100%}
+#status{margin-top:15px;color:#bae6fd}
+.gallery{
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+ gap:15px
+}
+.card{
+ background:#334155;
+ padding:10px;
+ border-radius:12px;
+ overflow:hidden
+}
+.card img{
+ width:100%;
+ height:220px;
+ object-fit:cover;
+ border-radius:10px
+}
+.card p{
+ font-size:13px;
+ overflow-wrap:anywhere
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="box">
+<h1>📸 Galeri Kelas</h1>
+<p>Upload foto kenangan kelas.</p>
+
+<input type="file" id="foto" accept="image/*" multiple>
+<button id="uploadBtn">Upload Foto</button>
+
+<div id="status">Siap upload.</div>
+</div>
+
+<div class="box">
+<h2>Galeri Foto</h2>
+<div id="galeri" class="gallery"></div>
+</div>
+
+</div>
+
+<script>
+const CLOUD_NAME = "jzyyewhr";
+const UPLOAD_PRESET = "galeri_kelas";
+
+const input = document.getElementById("foto");
+const btn = document.getElementById("uploadBtn");
+const statusEl = document.getElementById("status");
+const galeri = document.getElementById("galeri");
+
+// Menampilkan foto yang tersimpan di browser ini
+function tampilkanFotoLokal(){
+ galeri.innerHTML = "";
+
+ let foto = JSON.parse(
+  localStorage.getItem("foto_kelas") || "[]"
+ );
+
+ foto.forEach(item=>{
+  buatCard(item.url,item.nama);
+ });
+}
+
+function buatCard(url,nama){
+ const card = document.createElement("div");
+ card.className = "card";
+
+ const img = document.createElement("img");
+ img.src = url;
+ img.loading = "lazy";
+
+ const p = document.createElement("p");
+ p.textContent = nama;
+
+ card.appendChild(img);
+ card.appendChild(p);
+ galeri.prepend(card);
+}
+
+// UPLOAD KE CLOUDINARY
+btn.onclick = async()=>{
+ const files = [...input.files];
+
+ if(!files.length){
+  statusEl.textContent = "Pilih foto dulu!";
+  return;
+ }
+
+ btn.disabled = true;
+
+ try{
+  for(const file of files){
+
+   if(!file.type.startsWith("image/")){
+    continue;
+   }
+
+   if(file.size > 5*1024*1024){
+    statusEl.textContent =
+     file.name+" terlalu besar (maks 5 MB)";
+    continue;
+   }
+
+   statusEl.textContent =
+    "Mengupload "+file.name+"...";
+
+   const formData = new FormData();
+
+   formData.append("file",file);
+   formData.append("upload_preset",UPLOAD_PRESET);
+   formData.append("folder","galeri_kelas");
+
+   const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+    {
+     method:"POST",
+     body:formData
+    }
+   );
+
+   const data = await response.json();
+
+   if(!response.ok){
+    throw new Error(
+     data.error?.message || "Upload gagal"
+    );
+   }
+
+   // Simpan URL foto ke browser ini
+   let foto = JSON.parse(
+    localStorage.getItem("foto_kelas") || "[]"
+   );
+
+   foto.unshift({
+    url:data.secure_url,
+    nama:file.name
+   });
+
+   localStorage.setItem(
+    "foto_kelas",
+    JSON.stringify(foto)
+   );
+
+   buatCard(data.secure_url,file.name);
+  }
+
+  input.value="";
+  statusEl.textContent = "Upload berhasil!";
+
+ }catch(error){
+  statusEl.textContent =
+   "Upload gagal: "+error.message;
+ }
+ finally{
+  btn.disabled = false;
+ }
+};
+
+tampilkanFotoLokal();
+</script>
+
+</body>
+</html>
